@@ -1,0 +1,635 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Jadwal Kuliah</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: satu kolom ala aplikasi HP. Jam hidup di atas, kartu "sekarang/berikutnya", lajur hari, daftar kuliah, bilah tab di bawah. */
+:root {
+  --bg: #EEF2F6;
+  --surface: #FFFFFF;
+  --fg: #0F1B27;
+  --muted: #556677;
+  --line: #D3DBE4;
+  --hero-bg: #10366B;
+  --hero-fg: #F1F6FF;
+  --hero-dim: #A9C0E6;
+  --accent: #1B5CCB;
+  --accent-fg: #FFFFFF;
+  --live: #B93C0A;
+  --danger: #B42318;
+  --alert-bg: #FFF1C2;
+  --alert-fg: #3B2300;
+  --alert-line: #E3B341;
+  --ts: 62%;
+  --tl: 93%;
+  --f-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --f-body: 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0D141B; --surface: #151F29; --fg: #E6EDF3; --muted: #8DA0B2; --line: #26333F;
+    --hero-bg: #173C75; --hero-fg: #F1F6FF; --hero-dim: #A9C0E6;
+    --accent: #6AA2FF; --accent-fg: #0A1626; --live: #FB923C; --danger: #F97066;
+    --alert-bg: #3A2A06; --alert-fg: #FFE6A8; --alert-line: #8A6A1E;
+    --ts: 30%; --tl: 17%;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0D141B; --surface: #151F29; --fg: #E6EDF3; --muted: #8DA0B2; --line: #26333F;
+  --hero-bg: #173C75; --hero-fg: #F1F6FF; --hero-dim: #A9C0E6;
+  --accent: #6AA2FF; --accent-fg: #0A1626; --live: #FB923C; --danger: #F97066;
+  --alert-bg: #3A2A06; --alert-fg: #FFE6A8; --alert-line: #8A6A1E;
+  --ts: 30%; --tl: 17%;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px/1.45 var(--f-body);
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100%;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-bottom: 96px; }
+.app > * { min-width: 0; }
+
+.top { display: flex; flex-direction: column; gap: 4px; }
+.clock { display: flex; align-items: baseline; gap: 10px; font: 600 46px/1 var(--f-mono); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.clock small { font: 600 14px var(--f-mono); letter-spacing: 0.04em; color: var(--muted); }
+.date { font: 600 17px var(--f-display); color: var(--muted); }
+
+.hero { background: var(--hero-bg); color: var(--hero-fg); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--hero-dim); margin: 0; }
+.hero h2 { font: 700 27px/1.15 var(--f-display); margin: 0; text-wrap: balance; overflow-wrap: anywhere; }
+.hero .meta { margin: 0; color: var(--hero-dim); }
+.hero .count { margin: 8px 0 0; font: 600 22px var(--f-mono); font-variant-numeric: tabular-nums; }
+.prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.22); margin-top: 6px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--hero-fg); width: 0; }
+
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.d { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.d span { font-weight: 600; font-size: 13px; }
+.d b { font: 500 12px var(--f-mono); color: var(--muted); }
+.d.today::after { content: ""; position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--live); }
+.d.sel { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.d.sel b { color: var(--accent-fg); }
+
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.sec-h h3 { font: 700 18px var(--f-display); margin: 0; }
+.sec-h small { color: var(--muted); }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; background: hsl(var(--h) var(--ts) var(--tl)); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.row .t b { display: block; font: 600 15px var(--f-mono); }
+.row .t i { display: block; font: 500 13px var(--f-mono); color: var(--muted); font-style: normal; }
+.row strong { display: block; font: 700 16px/1.25 var(--f-display); overflow-wrap: anywhere; }
+.row small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.row .st { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
+.row .st.live { color: var(--live); }
+.row .st.done { color: var(--muted); }
+.row.past { opacity: 0.6; }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--muted); border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: middle; }
+.empty { margin: 0; padding: 22px 16px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
+.note { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--muted); font-size: 13px; }
+.note p { margin: 0; flex: 1 1 200px; }
+.link { background: none; border: 0; padding: 4px 0; color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+.rem { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.chk { width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--muted); background: transparent; display: grid; place-items: center; font-weight: 700; line-height: 1; color: var(--accent-fg); padding: 0; }
+.chk[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.rtxt { text-align: left; background: none; border: 0; padding: 0; min-width: 0; }
+.rtxt strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.rtxt small { color: var(--muted); font-family: var(--f-mono); font-size: 12px; }
+.rem.is-done .rtxt strong { text-decoration: line-through; color: var(--muted); }
+.rem.late .rtxt small { color: var(--danger); }
+.group-h { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 0; }
+.settings { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.settings h3 { margin: 0; font: 700 16px var(--f-display); }
+.opt { display: flex; gap: 10px; align-items: center; }
+.opt input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.small { color: var(--muted); font-size: 13px; margin: 0; }
+
+.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--surface); border-top: 1px solid var(--line); padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar-in { max-width: 560px; margin: 0 auto; display: flex; gap: 8px; }
+.tab { flex: 1; border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 11px 6px; font-weight: 600; }
+.tab[aria-current="page"] { border-color: var(--fg); }
+.add { flex: 1.3; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px; padding: 11px 6px; font-weight: 700; }
+
+.alerts { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top, 0px); z-index: 40; padding-top: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.al { pointer-events: auto; width: 100%; max-width: 560px; margin: 0 auto; background: var(--alert-bg); color: var(--alert-fg); border: 2px solid var(--alert-line); border-radius: 10px; padding: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; animation: drop 0.25s ease-out; }
+.al div { min-width: 0; }
+.al strong { display: block; font: 700 16px var(--f-display); overflow-wrap: anywhere; }
+.al span { display: block; overflow-wrap: anywhere; }
+.al button { flex: none; background: var(--alert-fg); color: var(--alert-bg); border: 0; border-radius: 8px; padding: 8px 12px; font-weight: 700; }
+@keyframes drop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .al { animation: none; } }
+
+.scrim { position: fixed; inset: 0; background: rgba(5, 12, 20, 0.55); z-index: 50; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; max-height: 92%; overflow-y: auto; background: var(--surface); border-radius: 14px 14px 0 0; border: 1px solid var(--line); padding-top: 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet-in { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.sheet h3 { margin: 0; font: 700 20px var(--f-display); }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field input, .field select { width: 100%; font-size: 16px; padding: 10px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.err { margin: 0; color: var(--danger); font-weight: 600; min-height: 1.3em; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { border-radius: 10px; padding: 11px 16px; font-weight: 700; border: 1px solid var(--line); background: transparent; }
+.btn.pri { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); flex: 1; }
+.btn.del { color: var(--danger); border-color: var(--danger); }
+</style>
+
+<div class="alerts" id="alerts" aria-live="assertive"></div>
+
+<div class="app">
+  <header class="top">
+    <div class="clock"><span id="clk">--.--.--</span><small id="tz">WIB</small></div>
+    <div class="date" id="dt">&nbsp;</div>
+  </header>
+
+  <main id="v-j" style="display:contents">
+    <section class="hero" id="hero" aria-label="Kuliah saat ini atau berikutnya">
+      <p class="eyebrow" id="hk">Berikutnya</p>
+      <h2 id="hn">Memuat jadwal</h2>
+      <p class="meta" id="hm"></p>
+      <p class="count" id="hc"></p>
+      <div class="prog" id="hp" hidden><i id="hpi"></i></div>
+    </section>
+
+    <nav class="days" id="days" aria-label="Pilih hari"></nav>
+
+    <section>
+      <div class="sec-h"><h3 id="lh">Hari ini</h3><small>Ketuk untuk mengubah</small></div>
+      <div class="list" id="list" style="margin-top:10px"></div>
+    </section>
+
+    <div class="note" id="sample" hidden>
+      <p>Entri bertanda Contoh hanya gambaran. Ubah atau hapus sesuai jadwal Anda.</p>
+      <button type="button" class="link" id="clearSample">Hapus semua contoh</button>
+    </div>
+  </main>
+
+  <main id="v-r" hidden style="display:contents">
+    <section>
+      <div class="sec-h"><h3>Pengingat</h3><small>Tugas, ujian, kegiatan</small></div>
+      <div class="list" id="rlist" style="margin-top:10px"></div>
+    </section>
+
+    <section class="settings" aria-label="Pengaturan pengingat">
+      <h3>Pengaturan</h3>
+      <label class="opt"><input type="checkbox" id="optSound"> Bunyikan nada saat pengingat muncul</label>
+      <label class="opt"><input type="checkbox" id="optWake"> Jaga layar tetap menyala</label>
+      <p class="small" id="wakeNote" hidden></p>
+      <div><button type="button" class="btn" id="testBtn">Uji bunyi dan getar</button></div>
+      <p class="small">Pengingat muncul dan berbunyi selama halaman ini terbuka dan layar menyala. Jam dan jadwal mengikuti waktu di HP Anda.</p>
+      <p class="small" id="sync">Tersimpan di perangkat ini.</p>
+    </section>
+  </main>
+</div>
+
+<div class="bar">
+  <div class="bar-in">
+    <button type="button" class="tab" id="tabJ" aria-current="page">Jadwal</button>
+    <button type="button" class="tab" id="tabR">Pengingat</button>
+    <button type="button" class="add" id="addBtn">Tambah kuliah</button>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<form class="sheet" id="sheet" hidden novalidate aria-modal="true" role="dialog" aria-label="Formulir"></form>
+
+<script>
+(function () {
+  'use strict';
+  var DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  var DS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  var MON = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  var REMS = [[-1, 'Tanpa pengingat'], [0, 'Saat kuliah mulai'], [5, '5 menit sebelum'], [10, '10 menit sebelum'], [15, '15 menit sebelum'], [30, '30 menit sebelum'], [60, '1 jam sebelum']];
+  var LS = 'jadwal-kuliah:v1', LSF = 'jadwal-kuliah:fired';
+  var TRE = /^\d\d:\d\d$/, ARE = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dot(t) { return String(t).replace(':', '.'); }
+  function dIdx(d) { return (d.getDay() + 6) % 7; }
+  function toMin(t) { var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); }
+  function dkey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hue(n) { var x = 0, s = String(n).toLowerCase(); for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) % 360; return x; }
+  function byStart(a, b) { return toMin(a.start) - toMin(b.start); }
+  function hms(sec) { sec = Math.max(0, Math.floor(sec)); return pad(Math.floor(sec / 3600)) + ':' + pad(Math.floor(sec % 3600 / 60)) + ':' + pad(sec % 60); }
+
+  /* ---------- state ---------- */
+  var S = { classes: [], reminders: [], sound: true, wake: false, updatedAt: 0 };
+
+  function norm(d) {
+    var o = { classes: [], reminders: [], sound: true, wake: false, updatedAt: 0 };
+    if (!d || typeof d !== 'object') return o;
+    (Array.isArray(d.classes) ? d.classes : []).slice(0, 200).forEach(function (c) {
+      if (!c || typeof c.name !== 'string' || !TRE.test(c.start) || !TRE.test(c.end)) return;
+      var rm = REMS.some(function (r) { return r[0] === c.remind; }) ? c.remind : 15;
+      o.classes.push({ id: String(c.id || uid()).slice(0, 24), name: c.name.slice(0, 80), lect: String(c.lect || '').slice(0, 80), room: String(c.room || '').slice(0, 60), day: Math.min(6, Math.max(0, c.day | 0)), start: c.start, end: c.end, remind: rm, sample: !!c.sample });
+    });
+    (Array.isArray(d.reminders) ? d.reminders : []).slice(0, 300).forEach(function (r) {
+      if (!r || typeof r.text !== 'string' || !ARE.test(r.at)) return;
+      o.reminders.push({ id: String(r.id || uid()).slice(0, 24), text: r.text.slice(0, 160), at: r.at, done: !!r.done, sample: !!r.sample });
+    });
+    o.sound = d.sound !== false;
+    o.wake = !!d.wake;
+    o.updatedAt = +d.updatedAt || 0;
+    return o;
+  }
+
+  function seed() {
+    var n = new Date();
+    var t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 20, 0);
+    function c(name, day, s, e, room) { return { id: uid(), name: name, lect: '', room: room, day: day, start: s, end: e, remind: 15, sample: true }; }
+    return {
+      classes: [
+        c('Data Mining', 0, '08:00', '09:40', 'Lab Komputer 2'),
+        c('E-Business', 1, '10:00', '11:40', 'Ruang 3.2'),
+        c('Sistem Informasi Manajemen', 2, '13:00', '14:40', 'Ruang 2.1'),
+        c('Keamanan Siber', 3, '09:00', '10:40', 'Lab Komputer 1'),
+        c('Data Mining', 4, '13:00', '14:40', 'Lab Komputer 2')
+      ],
+      reminders: [{ id: uid(), text: 'Kumpulkan tugas Data Mining', at: dkey(t) + 'T20:00', done: false, sample: true }],
+      sound: true, wake: false, updatedAt: 0
+    };
+  }
+
+  function loadLocal() { try { var r = localStorage.getItem(LS); if (r) return norm(JSON.parse(r)); } catch (e) { } return null; }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
+  function persist() { S.updatedAt = Date.now(); saveLocal(); scheduleDb(); }
+
+  var fired = {};
+  try { (JSON.parse(localStorage.getItem(LSF)) || []).forEach(function (k) { fired[k] = 1; }); } catch (e) { }
+  function markFired(k) { fired[k] = 1; try { localStorage.setItem(LSF, JSON.stringify(Object.keys(fired).slice(-200))); } catch (e) { } }
+
+  /* ---------- sync akun (db) ---------- */
+  var dbDoc = null, dbTimer = 0, dbBusy = false, dbDirty = false;
+  function setSync(t) { var e = $('sync'); if (e) e.textContent = t; }
+  function scheduleDb() { if (!dbDoc) return; dbDirty = true; clearTimeout(dbTimer); dbTimer = setTimeout(pushDb, 700); }
+  function pushDb() {
+    if (!dbDoc || dbBusy || !dbDirty) return;
+    dbBusy = true; dbDirty = false;
+    dbDoc.set(JSON.parse(JSON.stringify(S))).then(function () { setSync('Tersimpan di akun Anda dan di perangkat ini.'); }, function () { setSync('Tersimpan di perangkat ini. Sinkron akun gagal.'); }).then(function () { dbBusy = false; if (dbDirty) pushDb(); });
+  }
+  function initDb() {
+    var c = window.claude;
+    if (!c || !c.use) return;
+    Promise.all([c.use('db'), c.use('user')]).then(function (r) {
+      var db = r[0], user = r[1];
+      if (!db || !user) return;
+      return Promise.resolve(user.id()).then(function (id) {
+        if (!id) return;
+        dbDoc = db.doc('data/users/' + id + '/planner');
+        return dbDoc.get().then(function (snap) {
+          if (snap.exists) {
+            var d = norm(snap.data());
+            if (d.updatedAt > S.updatedAt) { S = d; saveLocal(); renderAll(); setSync('Tersimpan di akun Anda dan di perangkat ini.'); }
+            else { dbDirty = true; pushDb(); }
+          } else { dbDirty = true; pushDb(); }
+          dbDoc.onSnapshot(function (s) {
+            if (s.metadata.hasPendingWrites || !s.exists) return;
+            var d = norm(s.data());
+            if (d.updatedAt > S.updatedAt) { S = d; saveLocal(); renderAll(); }
+          }, function () { });
+        });
+      });
+    }).catch(function () { });
+  }
+
+  /* ---------- bunyi, getar, layar ---------- */
+  var ac = null;
+  function unlock() { if (ac) return; try { var A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } catch (e) { } }
+  document.addEventListener('pointerdown', unlock);
+  document.addEventListener('keydown', unlock);
+  function beep() {
+    if (!ac) return;
+    try {
+      if (ac.state === 'suspended') ac.resume();
+      var t = ac.currentTime;
+      [0, 0.3, 0.6].forEach(function (o, i) {
+        var os = ac.createOscillator(), g = ac.createGain();
+        os.type = 'sine'; os.frequency.value = i === 2 ? 988 : 784;
+        g.gain.setValueAtTime(0.0001, t + o);
+        g.gain.exponentialRampToValueAtTime(0.3, t + o + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + o + 0.24);
+        os.connect(g); g.connect(ac.destination); os.start(t + o); os.stop(t + o + 0.27);
+      });
+    } catch (e) { }
+  }
+  function signal() {
+    if (S.sound) beep();
+    try { if (navigator.vibrate) navigator.vibrate([220, 110, 220, 110, 420]); } catch (e) { }
+  }
+  var wl = null;
+  function applyWake() {
+    if (!S.wake) { if (wl) { try { wl.release(); } catch (e) { } wl = null; } return; }
+    if (wl) return;
+    if (!navigator.wakeLock) { $('wakeNote').hidden = false; $('wakeNote').textContent = 'Perangkat ini tidak mendukung layar tetap menyala.'; return; }
+    navigator.wakeLock.request('screen').then(function (s) { wl = s; $('wakeNote').hidden = true; s.addEventListener('release', function () { wl = null; }); }).catch(function () { $('wakeNote').hidden = false; $('wakeNote').textContent = 'Perangkat tidak mengizinkan layar tetap menyala.'; });
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') applyWake(); });
+
+  /* ---------- pengingat berbunyi ---------- */
+  var alerts = [];
+  function pushAlert(title, body) { alerts.push({ id: uid(), title: title, body: body }); renderAlerts(); signal(); }
+  function renderAlerts() {
+    $('alerts').innerHTML = alerts.map(function (a) {
+      return '<div class="al" role="alert"><div><strong>' + esc(a.title) + '</strong><span>' + esc(a.body) + '</span></div><button type="button" data-al="' + a.id + '">Tutup</button></div>';
+    }).join('');
+  }
+  function check(now) {
+    var nm = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60, di = dIdx(now), dk = dkey(now);
+    S.classes.forEach(function (c) {
+      if (c.day !== di || c.remind < 0) return;
+      var s = toMin(c.start), e = toMin(c.end), trig = s - c.remind;
+      if (nm >= trig && nm < e) {
+        var k = 'c|' + c.id + '|' + dk;
+        if (fired[k]) return;
+        markFired(k);
+        var left = Math.ceil(s - nm), where = c.room ? ' · ' + c.room : '';
+        pushAlert(c.name, left > 0 ? 'Mulai dalam ' + left + ' menit, pukul ' + dot(c.start) + where : 'Sudah dimulai pukul ' + dot(c.start) + where);
+      }
+    });
+    S.reminders.forEach(function (r) {
+      if (r.done) return;
+      var d = now.getTime() - new Date(r.at).getTime();
+      if (d >= 0 && d < 864e5) {
+        var k = 'r|' + r.id + '|' + r.at;
+        if (fired[k]) return;
+        markFired(k);
+        pushAlert('Pengingat', r.text);
+      }
+    });
+  }
+
+  /* ---------- tampilan ---------- */
+  var sel = dIdx(new Date()), manual = false, tab = 'j', lastMin = -1, lastDay = '';
+
+  function hero(now) {
+    var di = dIdx(now), ns = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    var today = S.classes.filter(function (c) { return c.day === di; }).sort(byStart), cur = null, i;
+    for (i = 0; i < today.length; i++) { if (toMin(today[i].start) * 60 <= ns && ns < toMin(today[i].end) * 60) { cur = today[i]; break; } }
+    var hk = $('hk'), hn = $('hn'), hm = $('hm'), hc = $('hc'), hp = $('hp');
+    if (cur) {
+      var s = toMin(cur.start) * 60, e = toMin(cur.end) * 60;
+      hk.textContent = 'Sedang berlangsung';
+      hn.textContent = cur.name;
+      hm.textContent = dot(cur.start) + ' – ' + dot(cur.end) + (cur.room ? ' · ' + cur.room : '');
+      hc.textContent = 'Selesai dalam ' + hms(e - ns);
+      hp.hidden = false; $('hpi').style.width = Math.min(100, Math.max(0, (ns - s) / (e - s) * 100)) + '%';
+      return;
+    }
+    hp.hidden = true;
+    var best = null, off, k, list;
+    for (off = 0; off <= 7 && !best; off++) {
+      var dd = (di + off) % 7;
+      list = S.classes.filter(function (c) { return c.day === dd; }).sort(byStart);
+      for (k = 0; k < list.length; k++) {
+        var ss = toMin(list[k].start) * 60;
+        if (off === 0 && ss <= ns) continue;
+        best = { c: list[k], off: off, dd: dd, sec: off * 86400 + ss - ns };
+        break;
+      }
+    }
+    if (!best) {
+      hk.textContent = 'Jadwal kosong'; hn.textContent = 'Belum ada kuliah'; hm.textContent = 'Tekan Tambah kuliah untuk mulai.'; hc.textContent = '';
+      return;
+    }
+    hk.textContent = best.off === 0 ? 'Berikutnya hari ini' : 'Kuliah berikutnya';
+    hn.textContent = best.c.name;
+    hm.textContent = (best.off === 0 ? '' : DAYS[best.dd] + ' · ') + dot(best.c.start) + ' – ' + dot(best.c.end) + (best.c.room ? ' · ' + best.c.room : '');
+    hc.textContent = best.sec < 86400 ? 'Mulai dalam ' + hms(best.sec) : 'Dalam ' + Math.floor(best.sec / 86400) + ' hari ' + Math.floor(best.sec % 86400 / 3600) + ' jam';
+  }
+
+  function tick() {
+    var now = new Date();
+    $('clk').textContent = pad(now.getHours()) + '.' + pad(now.getMinutes()) + '.' + pad(now.getSeconds());
+    $('dt').textContent = DAYS[dIdx(now)] + ', ' + now.getDate() + ' ' + MON[now.getMonth()] + ' ' + now.getFullYear();
+    hero(now);
+    var dk = dkey(now);
+    if (dk !== lastDay) { lastDay = dk; manual = false; sel = dIdx(now); }
+    var m = now.getHours() * 60 + now.getMinutes();
+    if (m !== lastMin) { lastMin = m; if (!manual) sel = dIdx(now); renderDays(); renderList(); renderRem(); }
+    check(now);
+  }
+
+  function renderDays() {
+    var td = dIdx(new Date());
+    $('days').innerHTML = DS.map(function (n, i) {
+      var cnt = S.classes.filter(function (c) { return c.day === i; }).length;
+      return '<button type="button" class="d' + (i === sel ? ' sel' : '') + (i === td ? ' today' : '') + '" data-d="' + i + '" aria-pressed="' + (i === sel) + '" aria-label="' + DAYS[i] + (i === td ? ', hari ini' : '') + ', ' + cnt + ' kuliah"><span>' + n + '</span><b>' + (cnt || '–') + '</b></button>';
+    }).join('');
+  }
+
+  function renderList() {
+    var now = new Date(), td = dIdx(now), nm = now.getHours() * 60 + now.getMinutes();
+    var list = S.classes.filter(function (c) { return c.day === sel; }).sort(byStart);
+    $('lh').textContent = DAYS[sel] + (sel === td ? ' · hari ini' : '');
+    $('sample').hidden = !(S.classes.some(function (c) { return c.sample; }) || S.reminders.some(function (r) { return r.sample; }));
+    if (!list.length) { $('list').innerHTML = '<p class="empty">Tidak ada kuliah pada hari ' + DAYS[sel] + '. Tekan Tambah kuliah untuk membuat jadwal.</p>'; return; }
+    $('list').innerHTML = list.map(function (c) {
+      var s = toMin(c.start), e = toMin(c.end), st = '', cls = '';
+      if (sel === td) { if (nm >= s && nm < e) st = '<span class="st live">Berlangsung</span>'; else if (nm >= e) { st = '<span class="st done">Selesai</span>'; cls = ' past'; } }
+      var info = [c.room, c.lect].filter(Boolean).join(' · ');
+      var rm = REMS.filter(function (r) { return r[0] === c.remind; })[0];
+      return '<button type="button" class="row' + cls + '" data-id="' + esc(c.id) + '" style="--h:' + hue(c.name) + '">' +
+        '<span class="t"><b>' + dot(c.start) + '</b><i>' + dot(c.end) + '</i></span>' +
+        '<span><strong>' + esc(c.name) + (c.sample ? '<span class="tag">Contoh</span>' : '') + '</strong><small>' + esc(info || 'Ruang belum diisi') + '</small><small>Pengingat: ' + esc(rm ? rm[1].toLowerCase() : '') + '</small></span>' + st + '</button>';
+    }).join('');
+  }
+
+  function fmtAt(at) { var d = new Date(at); return DS[dIdx(d)] + ', ' + d.getDate() + ' ' + MONS[d.getMonth()] + ' · ' + pad(d.getHours()) + '.' + pad(d.getMinutes()); }
+  function rel(at, now) {
+    var s = Math.round((new Date(at).getTime() - now.getTime()) / 1000), a = Math.abs(s), t;
+    if (a < 60) t = 'sekarang'; else if (a < 3600) t = Math.floor(a / 60) + ' menit'; else if (a < 86400) t = Math.floor(a / 3600) + ' jam'; else t = Math.floor(a / 86400) + ' hari';
+    return a < 60 ? t : (s > 0 ? 'dalam ' + t : t + ' lalu');
+  }
+  function renderRem() {
+    var now = new Date();
+    function row(r, late) {
+      return '<div class="rem' + (r.done ? ' is-done' : '') + (late ? ' late' : '') + '"><button type="button" class="chk" data-ck="' + esc(r.id) + '" aria-pressed="' + r.done + '" aria-label="Tandai selesai: ' + esc(r.text) + '">' + (r.done ? '✓' : '') + '</button>' +
+        '<button type="button" class="rtxt" data-re="' + esc(r.id) + '"><strong>' + esc(r.text) + (r.sample ? '<span class="tag">Contoh</span>' : '') + '</strong><small>' + fmtAt(r.at) + ' · ' + rel(r.at, now) + '</small></button></div>';
+    }
+    var sorted = S.reminders.slice().sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+    var up = sorted.filter(function (r) { return !r.done && new Date(r.at) >= now; });
+    var late = sorted.filter(function (r) { return !r.done && new Date(r.at) < now; });
+    var done = sorted.filter(function (r) { return r.done; });
+    var h = '';
+    if (up.length) h += '<p class="group-h">Akan datang</p>' + up.map(function (r) { return row(r, false); }).join('');
+    if (late.length) h += '<p class="group-h">Terlewat</p>' + late.map(function (r) { return row(r, true); }).join('');
+    if (done.length) h += '<p class="group-h">Selesai</p>' + done.map(function (r) { return row(r, false); }).join('');
+    if (!h) h = '<p class="empty">Belum ada pengingat. Tekan Tambah pengingat untuk tugas atau ujian.</p>';
+    $('rlist').innerHTML = h;
+  }
+
+  function renderAll() {
+    $('optSound').checked = S.sound; $('optWake').checked = S.wake;
+    renderDays(); renderList(); renderRem(); tick(); applyWake();
+  }
+
+  function setTab(t) {
+    tab = t;
+    $('v-j').hidden = t !== 'j'; $('v-r').hidden = t !== 'r';
+    $('v-j').style.display = t === 'j' ? 'contents' : 'none';
+    $('v-r').style.display = t === 'r' ? 'contents' : 'none';
+    if (t === 'j') $('tabJ').setAttribute('aria-current', 'page'); else $('tabJ').removeAttribute('aria-current');
+    if (t === 'r') $('tabR').setAttribute('aria-current', 'page'); else $('tabR').removeAttribute('aria-current');
+    $('addBtn').textContent = t === 'j' ? 'Tambah kuliah' : 'Tambah pengingat';
+  }
+
+  /* ---------- formulir ---------- */
+  var editing = null, lastFocus = null, delTimer = 0;
+  function openSheet(firstId) {
+    lastFocus = document.activeElement;
+    $('scrim').hidden = false; $('sheet').hidden = false;
+    var f = $(firstId); if (f) f.focus();
+  }
+  function closeSheet() {
+    $('scrim').hidden = true; $('sheet').hidden = true; editing = null;
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) { } }
+  }
+  function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+
+  function openClass(id) {
+    var c = id ? S.classes.filter(function (x) { return x.id === id; })[0] : null;
+    editing = { type: 'c', id: c ? c.id : null };
+    var v = c || { name: '', lect: '', room: '', day: sel, start: '08:00', end: '09:40', remind: 15 };
+    var dayOpts = DAYS.map(function (d, i) { return [i, d]; });
+    $('sheet').innerHTML = '<div class="sheet-in"><h3>' + (c ? 'Ubah kuliah' : 'Tambah kuliah') + '</h3>' +
+      '<div class="field"><label for="f-name">Mata kuliah</label><input id="f-name" type="text" maxlength="80" value="' + esc(v.name) + '" autocomplete="off"></div>' +
+      '<div class="two"><div class="field"><label for="f-room">Ruang</label><input id="f-room" type="text" maxlength="60" value="' + esc(v.room) + '" autocomplete="off"></div>' +
+      '<div class="field"><label for="f-lect">Dosen</label><input id="f-lect" type="text" maxlength="80" value="' + esc(v.lect) + '" autocomplete="off"></div></div>' +
+      '<div class="field"><label for="f-day">Hari</label><select id="f-day">' + opts(dayOpts, v.day) + '</select></div>' +
+      '<div class="two"><div class="field"><label for="f-start">Mulai</label><input id="f-start" type="time" value="' + v.start + '"></div>' +
+      '<div class="field"><label for="f-end">Selesai</label><input id="f-end" type="time" value="' + v.end + '"></div></div>' +
+      '<div class="field"><label for="f-rem">Ingatkan saya</label><select id="f-rem">' + opts(REMS, v.remind) + '</select></div>' +
+      '<p class="err" id="ferr" role="alert"></p>' +
+      '<div class="acts"><button type="submit" class="btn pri">Simpan</button><button type="button" class="btn" data-close="1">Batal</button>' + (c ? '<button type="button" class="btn del" id="delBtn">Hapus</button>' : '') + '</div></div>';
+    openSheet(c ? 'f-start' : 'f-name');
+  }
+
+  function nowLocalInput(plusH) {
+    var d = new Date(); d.setHours(d.getHours() + plusH, 0, 0, 0);
+    return dkey(d) + 'T' + pad(d.getHours()) + ':00';
+  }
+  function openRem(id) {
+    var r = id ? S.reminders.filter(function (x) { return x.id === id; })[0] : null;
+    editing = { type: 'r', id: r ? r.id : null };
+    var v = r || { text: '', at: nowLocalInput(1) };
+    $('sheet').innerHTML = '<div class="sheet-in"><h3>' + (r ? 'Ubah pengingat' : 'Tambah pengingat') + '</h3>' +
+      '<div class="field"><label for="f-text">Apa yang perlu diingat</label><input id="f-text" type="text" maxlength="160" value="' + esc(v.text) + '" autocomplete="off"></div>' +
+      '<div class="field"><label for="f-at">Kapan</label><input id="f-at" type="datetime-local" value="' + esc(v.at) + '"></div>' +
+      '<p class="err" id="ferr" role="alert"></p>' +
+      '<div class="acts"><button type="submit" class="btn pri">Simpan</button><button type="button" class="btn" data-close="1">Batal</button>' + (r ? '<button type="button" class="btn del" id="delBtn">Hapus</button>' : '') + '</div></div>';
+    openSheet(r ? 'f-at' : 'f-text');
+  }
+
+  $('sheet').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!editing) return;
+    var err = $('ferr');
+    if (editing.type === 'c') {
+      var name = $('f-name').value.trim(), s = $('f-start').value, e = $('f-end').value;
+      if (!name) { err.textContent = 'Isi nama mata kuliah.'; $('f-name').focus(); return; }
+      if (!TRE.test(s) || !TRE.test(e)) { err.textContent = 'Isi jam mulai dan jam selesai.'; return; }
+      if (toMin(e) <= toMin(s)) { err.textContent = 'Jam selesai harus lebih akhir dari jam mulai.'; $('f-end').focus(); return; }
+      var obj = { name: name, lect: $('f-lect').value.trim(), room: $('f-room').value.trim(), day: +$('f-day').value, start: s, end: e, remind: +$('f-rem').value, sample: false };
+      if (editing.id) { S.classes.forEach(function (c) { if (c.id === editing.id) { obj.id = c.id; Object.keys(obj).forEach(function (k) { c[k] = obj[k]; }); } }); }
+      else { obj.id = uid(); S.classes.push(obj); }
+      sel = obj.day; manual = true;
+    } else {
+      var text = $('f-text').value.trim(), at = $('f-at').value;
+      if (!text) { err.textContent = 'Isi pengingatnya.'; $('f-text').focus(); return; }
+      if (!ARE.test(at)) { err.textContent = 'Pilih tanggal dan jam.'; $('f-at').focus(); return; }
+      if (editing.id) { S.reminders.forEach(function (r) { if (r.id === editing.id) { r.text = text; r.at = at; r.sample = false; } }); }
+      else { S.reminders.push({ id: uid(), text: text, at: at, done: false, sample: false }); }
+    }
+    persist(); closeSheet(); renderAll();
+  });
+
+  $('sheet').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t.closest && t.closest('[data-close]')) { closeSheet(); return; }
+    if (t.id === 'delBtn') {
+      if (t.getAttribute('data-sure') !== '1') {
+        t.setAttribute('data-sure', '1'); t.textContent = 'Yakin hapus?';
+        clearTimeout(delTimer); delTimer = setTimeout(function () { if (t) { t.removeAttribute('data-sure'); t.textContent = 'Hapus'; } }, 3500);
+        return;
+      }
+      if (editing) {
+        if (editing.type === 'c') S.classes = S.classes.filter(function (c) { return c.id !== editing.id; });
+        else S.reminders = S.reminders.filter(function (r) { return r.id !== editing.id; });
+        persist(); closeSheet(); renderAll();
+      }
+    }
+  });
+  $('scrim').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+  /* ---------- interaksi ---------- */
+  $('days').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-d]') : null;
+    if (!b) return;
+    sel = +b.getAttribute('data-d'); manual = true; renderDays(); renderList();
+  });
+  $('list').addEventListener('click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-id]') : null;
+    if (b) openClass(b.getAttribute('data-id'));
+  });
+  $('rlist').addEventListener('click', function (ev) {
+    var ck = ev.target.closest ? ev.target.closest('[data-ck]') : null;
+    if (ck) {
+      var id = ck.getAttribute('data-ck');
+      S.reminders.forEach(function (r) { if (r.id === id) r.done = !r.done; });
+      persist(); renderRem(); return;
+    }
+    var re = ev.target.closest ? ev.target.closest('[data-re]') : null;
+    if (re) openRem(re.getAttribute('data-re'));
+  });
+  $('alerts').addEventListener('click', function (ev) {
+    var id = ev.target.getAttribute && ev.target.getAttribute('data-al');
+    if (!id) return;
+    alerts = alerts.filter(function (a) { return a.id !== id; }); renderAlerts();
+  });
+  $('tabJ').addEventListener('click', function () { setTab('j'); });
+  $('tabR').addEventListener('click', function () { setTab('r'); });
+  $('addBtn').addEventListener('click', function () { if (tab === 'j') openClass(null); else openRem(null); });
+  $('clearSample').addEventListener('click', function () {
+    S.classes = S.classes.filter(function (c) { return !c.sample; });
+    S.reminders = S.reminders.filter(function (r) { return !r.sample; });
+    persist(); renderAll();
+  });
+  $('optSound').addEventListener('change', function () { S.sound = this.checked; persist(); });
+  $('optWake').addEventListener('change', function () { S.wake = this.checked; persist(); applyWake(); });
+  $('testBtn').addEventListener('click', function () {
+    unlock(); signal();
+    pushAlert('Uji pengingat', 'Jika Anda mendengar nada atau merasakan getar, pengingat siap bekerja.');
+  });
+
+  /* ---------- mulai ---------- */
+  try {
+    var tzp = new Intl.DateTimeFormat('id-ID', { timeZoneName: 'short' }).formatToParts(new Date());
+    for (var q = 0; q < tzp.length; q++) { if (tzp[q].type === 'timeZoneName') { $('tz').textContent = tzp[q].value; break; } }
+  } catch (e) { }
+  var loaded = loadLocal();
+  S = loaded || seed();
+  if (!loaded) saveLocal();
+  setTab('j');
+  renderAll();
+  setInterval(tick, 1000);
+  initDb();
+})();
+</script>
+
+</body></html>
